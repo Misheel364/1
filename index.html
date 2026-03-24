@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>FitScan AI</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=Noto+Sans+SC:wght@300;400;500;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0c0c14;
+  --card: #161622;
+  --surface: #1e1e2e;
+  --border: #2e2e44;
+  --accent: #6c63ff;
+  --accent2: #ff5f9e;
+  --green: #00d4a0;
+  --yellow: #ffd166;
+  --text: #eeeeff;
+  --muted: #6868a0;
+  --radius: 18px;
+}
+* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+body {
+  font-family: 'Noto Sans SC', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  max-width: 480px;
+  margin: 0 auto;
+}
+.topbar {
+  display: flex; align-items: center; gap: 10px;
+  padding: 16px 16px 10px;
+  position: sticky; top: 0;
+  background: rgba(12,12,20,0.92);
+  backdrop-filter: blur(12px);
+  z-index: 100;
+  border-bottom: 1px solid var(--border);
+}
+.topbar-logo {
+  width: 36px; height: 36px;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 18px; flex-shrink: 0;
+}
+.topbar-title { font-family: 'Syne', sans-serif; font-size: 18px; font-weight: 800; letter-spacing: -0.3px; }
+.topbar-title b { color: var(--accent); }
+.topbar-badge {
+  margin-left: auto;
+  background: rgba(108,99,255,0.15);
+  border: 1px solid rgba(108,99,255,0.35);
+  color: var(--accent);
+  font-size: 10px; font-weight: 700;
+  padding: 3px 9px; border-radius: 20px;
+}
+.hero { padding: 20px 16px 12px; text-align: center; }
+.hero h1 {
+  font-family: 'Syne', sans-serif;
+  font-size: 26px; font-weight: 800;
+  line-height: 1.15; letter-spacing: -0.8px; margin-bottom: 8px;
+}
+.hero h1 em { font-style: normal; background: linear-gradient(90deg, var(--accent), var(--accent2)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+.hero p { color: var(--muted); font-size: 13px; line-height: 1.6; }
+.steps {
+  display: flex; align-items: center; justify-content: center;
+  gap: 6px; padding: 14px 16px;
+}
+.sp {
+  display: flex; align-items: center; gap: 6px;
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: 30px; padding: 6px 12px;
+  font-size: 12px; color: var(--muted); transition: all 0.3s;
+}
+.sp.active { border-color: var(--accent); color: var(--text); background: rgba(108,99,255,0.12); }
+.sp .sn {
+  width: 18px; height: 18px; background: var(--border); border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 10px; font-weight: 700; flex-shrink: 0;
+}
+.sp.active .sn { background: var(--accent); color: #fff; }
+.step-sep { color: var(--border); font-size: 10px; }
+.panel {
+  margin: 0 12px 12px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.viewfinder {
+  position: relative; width: 100%; aspect-ratio: 3/4;
+  background: #08080f; overflow: hidden;
+}
+#video { width: 100%; height: 100%; object-fit: cover; display: none; }
+#snapCanvas { width: 100%; height: 100%; object-fit: cover; display: none; position: absolute; top:0; left:0; }
+#imgPreview { width: 100%; height: 100%; object-fit: cover; display: none; position: absolute; top:0; left:0; }
+.vf-overlay { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
+.vc { position: absolute; width: 24px; height: 24px; border-color: var(--green); border-style: solid; opacity: 0.7; }
+.vc.tl { top:16px; left:16px; border-width: 2px 0 0 2px; border-radius: 3px 0 0 0; }
+.vc.tr { top:16px; right:16px; border-width: 2px 2px 0 0; border-radius: 0 3px 0 0; }
+.vc.bl { bottom:16px; left:16px; border-width: 0 0 2px 2px; border-radius: 0 0 0 3px; }
+.vc.br { bottom:16px; right:16px; border-width: 0 2px 2px 0; border-radius: 0 0 3px 0; }
+.scan-bar {
+  position: absolute; left: 16px; right: 16px; height: 2px;
+  background: linear-gradient(90deg, transparent, var(--green), transparent);
+  box-shadow: 0 0 10px var(--green); top: 16px; display: none;
+  animation: scanAnim 2s ease-in-out infinite;
+}
+@keyframes scanAnim { 0%,100% { top:16px; } 50% { top:calc(100% - 16px); } }
+.vf-placeholder {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 12px; color: var(--muted); z-index: 2;
+}
+.vf-placeholder .pi { font-size: 48px; opacity: 0.35; }
+.vf-placeholder p { font-size: 13px; font-weight: 300; text-align: center; padding: 0 24px; }
+.ctrl { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.mode-toggle {
+  display: flex; background: var(--surface); border-radius: 12px; padding: 3px;
+  border: 1px solid var(--border);
+}
+.mt-btn {
+  flex: 1; padding: 9px 6px; border: none; background: transparent;
+  color: var(--muted); font-family: 'Noto Sans SC', sans-serif;
+  font-size: 13px; font-weight: 500; cursor: pointer; border-radius: 9px;
+  display: flex; align-items: center; justify-content: center; gap: 5px; transition: all 0.2s;
+}
+.mt-btn.active { background: var(--card); color: var(--text); box-shadow: 0 2px 8px rgba(0,0,0,0.35); }
+.cam-btns { display: flex; gap: 8px; }
+.cb {
+  flex: 1; padding: 13px 8px; border-radius: 12px; border: none;
+  font-family: 'Noto Sans SC', sans-serif; font-size: 13px; font-weight: 500;
+  cursor: pointer; transition: all 0.2s;
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+}
+.cb:disabled { opacity: 0.35; cursor: not-allowed; }
+.cb-start { background: linear-gradient(135deg, var(--accent), #8b63ff); color: #fff; }
+.cb-snap { background: var(--surface); color: var(--text); border: 1px solid var(--border); }
+.upload-zone {
+  border: 2px dashed var(--border); border-radius: 14px; padding: 22px 16px;
+  text-align: center; cursor: pointer; transition: all 0.25s; background: var(--surface);
+  display: none;
+}
+.upload-zone .uz-icon { font-size: 28px; }
+.upload-zone p { font-size: 13px; color: var(--muted); margin-top: 6px; line-height: 1.5; }
+.upload-zone p b { color: var(--text); }
+#fileInput { display: none; }
+.meta-row { display: flex; gap: 8px; align-items: stretch; }
+.gender-toggle { display: flex; gap: 6px; flex: 1; }
+.gt-btn {
+  flex: 1; padding: 11px 6px; border-radius: 11px;
+  border: 1px solid var(--border); background: var(--surface);
+  color: var(--muted); font-family: 'Noto Sans SC', sans-serif;
+  font-size: 13px; cursor: pointer; transition: all 0.2s;
+  display: flex; align-items: center; justify-content: center; gap: 5px;
+}
+.gt-btn.active { border-color: var(--accent); background: rgba(108,99,255,0.12); color: var(--text); }
+.height-inp-wrap {
+  display: flex; align-items: center; gap: 6px;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 11px; padding: 0 12px; min-width: 90px;
+}
+.height-inp-wrap input {
+  width: 48px; background: transparent; border: none; color: var(--text);
+  font-family: 'Noto Sans SC', sans-serif; font-size: 14px;
+  text-align: center; outline: none;
+}
+.height-inp-wrap input::placeholder { color: var(--muted); }
+.height-inp-wrap span { font-size: 12px; color: var(--muted); }
+.divider { height: 1px; background: var(--border); }
+.analyze-btn {
+  width: 100%; padding: 17px; border-radius: 14px; border: none;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  color: #fff; font-family: 'Syne', sans-serif; font-size: 16px; font-weight: 700;
+  cursor: pointer; transition: all 0.25s;
+  box-shadow: 0 4px 20px rgba(108,99,255,0.4);
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+}
+.analyze-btn:not(:disabled):active { transform: scale(0.98); }
+.analyze-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+.loading-panel {
+  display: none; flex-direction: column; align-items: center; gap: 14px;
+  padding: 36px 20px; text-align: center;
+}
+.spin {
+  width: 44px; height: 44px;
+  border: 3px solid var(--border);
+  border-top-color: var(--accent);
+  border-right-color: var(--accent2);
+  border-radius: 50%;
+  animation: sp 0.75s linear infinite;
+}
+@keyframes sp { to { transform: rotate(360deg); } }
+.loading-panel p { color: var(--muted); font-size: 14px; }
+.load-steps { display: flex; flex-direction: column; gap: 5px; margin-top: 4px; }
+.lstep { font-size: 12px; color: var(--muted); opacity: 0; animation: fi 0.4s ease forwards; }
+.lstep.done { color: var(--green); }
+@keyframes fi { to { opacity: 1; } }
+.error-msg {
+  display: none; margin: 0 12px 12px;
+  background: rgba(255,80,80,0.08); border: 1px solid rgba(255,80,80,0.25);
+  border-radius: 12px; padding: 14px 16px;
+  color: #ff8080; font-size: 13px; line-height: 1.6;
+}
+.results { display: none; margin: 0 12px 20px; animation: slideUp 0.45s ease; }
+@keyframes slideUp { from { opacity:0; transform:translateY(16px); } to { opacity:1; transform:translateY(0); } }
+.res-header {
+  display: flex; align-items: center; gap: 10px;
+  padding: 18px 16px 14px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius) var(--radius) 0 0;
+  border-bottom: none;
+}
+.res-header h2 { font-family: 'Syne', sans-serif; font-size: 18px; font-weight: 800; }
+.conf-badge {
+  margin-left: auto;
+  background: rgba(0,212,160,0.12);
+  border: 1px solid rgba(0,212,160,0.3);
+  color: var(--green); font-size: 11px; font-weight: 700;
+  padding: 3px 10px; border-radius: 20px;
+}
+.res-block {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-top: none;
+  padding: 16px;
+}
+.res-block:last-of-type { border-radius: 0 0 var(--radius) var(--radius); }
+.sec-label {
+  font-size: 11px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 1px; color: var(--muted);
+  margin-bottom: 12px;
+}
+/* Measurements */
+.meas-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.meas-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 12px; padding: 12px 8px; text-align: center;
+}
+.meas-l { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; }
+.meas-v { font-family: 'Syne', sans-serif; font-size: 17px; font-weight: 800; line-height: 1; }
+.meas-u { font-size: 10px; color: var(--muted); margin-top: 3px; }
+/* Body type */
+.body-type-row {
+  display: flex; align-items: center; gap: 14px;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 14px; padding: 14px;
+}
+.bt-icon { font-size: 36px; flex-shrink: 0; }
+.bt-name { font-family: 'Syne', sans-serif; font-size: 17px; font-weight: 800; margin-bottom: 4px; }
+.bt-desc { font-size: 12px; color: var(--muted); line-height: 1.5; }
+/* Size tabs */
+.size-tabs { display: flex; gap: 6px; margin-bottom: 12px; overflow-x: auto; padding-bottom: 2px; }
+.size-tabs::-webkit-scrollbar { display: none; }
+.sz-tab {
+  padding: 6px 14px; border-radius: 20px; border: 1px solid var(--border);
+  background: var(--surface); color: var(--muted); font-size: 12px; white-space: nowrap;
+  cursor: pointer; transition: all 0.2s; flex-shrink: 0;
+}
+.sz-tab.active { border-color: var(--accent); background: rgba(108,99,255,0.12); color: var(--text); }
+.size-main-card {
+  background: linear-gradient(135deg, rgba(108,99,255,0.15), rgba(255,95,158,0.1));
+  border: 1px solid rgba(108,99,255,0.3);
+  border-radius: 16px; padding: 20px;
+  display: flex; align-items: center; gap: 16px; margin-bottom: 10px;
+}
+.smc-left { flex: 1; }
+.smc-type { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+.smc-size {
+  font-family: 'Syne', sans-serif; font-size: 42px; font-weight: 800;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent; line-height: 1;
+}
+.smc-range { font-size: 12px; color: var(--muted); margin-top: 4px; }
+.smc-right { text-align: center; flex-shrink: 0; }
+.smc-int-label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+.smc-int-val { font-family: 'Syne', sans-serif; font-size: 20px; font-weight: 800; color: var(--yellow); }
+.sz-2grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.sz-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 12px; padding: 12px;
+}
+.sz-cat { font-size: 11px; color: var(--muted); margin-bottom: 5px; }
+.sz-val { font-family: 'Syne', sans-serif; font-size: 20px; font-weight: 800; }
+.sz-range { font-size: 11px; color: var(--muted); margin-top: 2px; }
+/* Asian grid */
+.asian-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.asian-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 12px; padding: 12px;
+  display: flex; align-items: center; gap: 10px;
+}
+.asian-flag { font-size: 22px; flex-shrink: 0; }
+.asian-country { font-size: 11px; color: var(--muted); }
+.asian-sz { font-family: 'Syne', sans-serif; font-size: 18px; font-weight: 800; }
+/* Tips */
+.tips-list { display: flex; flex-direction: column; gap: 8px; }
+.tip-row {
+  display: flex; gap: 10px; align-items: flex-start;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 12px; padding: 12px;
+  font-size: 13px; color: var(--muted); line-height: 1.5;
+}
+.tip-ic { flex-shrink: 0; font-size: 15px; }
+.reset-row { padding: 16px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; }
+.reset-btn {
+  background: transparent; border: 1px solid var(--border); color: var(--muted);
+  font-family: 'Noto Sans SC', sans-serif; font-size: 13px;
+  padding: 8px 16px; border-radius: 10px; cursor: pointer; transition: all 0.2s;
+}
+.reset-btn:active { border-color: var(--accent2); color: var(--accent2); }
+.safe-bottom { height: 24px; }
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div class="topbar-logo">👗</div>
+  <div class="topbar-title">Fit<b>Scan</b> AI</div>
+  <div class="topbar-badge">AI ✦</div>
+</div>
+
+<div class="hero">
+  <h1>Биедээ <em>яг тохирох</em><br>хувцасны хэмжээ</h1>
+  <p>Камераар зураг авуулж AI-д биеийн хэмжээгээ автоматаар тодорхойлуул</p>
+</div>
+
+<div class="steps">
+  <div class="sp active" id="sp1"><span class="sn">1</span> Зураг</div>
+  <span class="step-sep">›</span>
+  <div class="sp" id="sp2"><span class="sn">2</span> Шинжилгээ</div>
+  <span class="step-sep">›</span>
+  <div class="sp" id="sp3"><span class="sn">3</span> Хэмжээ</div>
+</div>
+
+<div class="panel" id="mainPanel">
+  <div class="viewfinder">
+    <video id="video" autoplay playsinline muted></video>
+    <canvas id="snapCanvas"></canvas>
+    <img id="imgPreview" alt="">
+    <div class="vf-overlay">
+      <div class="vc tl"></div><div class="vc tr"></div>
+      <div class="vc bl"></div><div class="vc br"></div>
+      <div class="scan-bar" id="scanBar"></div>
+    </div>
+    <div class="vf-placeholder" id="vfPh">
+      <div class="pi">📷</div>
+      <p>Камер асааж биеийн бүтэн зураг авна уу</p>
+    </div>
+  </div>
+
+  <div class="ctrl">
+    <div class="mode-toggle">
+      <button class="mt-btn active" id="tabCam" onclick="switchMode('cam')">📷 Камер</button>
+      <button class="mt-btn" id="tabUp" onclick="switchMode('upload')">🖼 Зураг оруулах</button>
+    </div>
+
+    <div id="camCtrl">
+      <div class="cam-btns">
+        <button class="cb cb-start" id="btnStart" onclick="startCam()">📷 Камер асаах</button>
+        <button class="cb cb-snap" id="btnSnap" onclick="snapPhoto()" disabled>⚡ Зураг авах</button>
+      </div>
+    </div>
+
+    <div class="upload-zone" id="uploadZone" onclick="document.getElementById('fileInput').click()">
+      <div class="uz-icon">🖼️</div>
+      <p><b>Зураг сонгох</b> — дарж зураг оруулна уу<br>
+      <span style="font-size:11px">Бүтэн биеийн зураг байвал нарийвчлал өндөр</span></p>
+    </div>
+    <input type="file" id="fileInput" accept="image/*" onchange="loadFile(event)">
+
+    <div class="divider"></div>
+
+    <div class="meta-row">
+      <div class="gender-toggle">
+        <button class="gt-btn active" id="gM" onclick="setGender('male')">👨 Эрэгтэй</button>
+        <button class="gt-btn" id="gF" onclick="setGender('female')">👩 Эмэгтэй</button>
+      </div>
+      <div class="height-inp-wrap">
+        <input type="number" id="hIn" placeholder="170" min="140" max="220">
+        <span>см</span>
+      </div>
+    </div>
+
+    <button class="analyze-btn" id="analyzeBtn" onclick="analyze()" disabled>
+      ✨ AI-д шинжлүүлэх
+    </button>
+  </div>
+
+  <div class="loading-panel" id="loadPanel">
+    <div class="spin"></div>
+    <p>AI биеийг шинжилж байна...</p>
+    <div class="load-steps" id="loadSteps"></div>
+  </div>
+</div>
+
+<div class="error-msg" id="errMsg"></div>
+
+<div class="results" id="resultsWrap">
+  <div class="res-header">
+    <span style="font-size:22px">✅</span>
+    <h2>Таны хэмжээнүүд</h2>
+    <div class="conf-badge" id="confBadge">— %</div>
+  </div>
+
+  <div class="res-block">
+    <div class="sec-label">📐 Биеийн хэмжээ (тооцоолсон)</div>
+    <div class="meas-grid" id="measGrid"></div>
+  </div>
+
+  <div class="res-block">
+    <div class="sec-label">🏋️ Биеийн төрөл</div>
+    <div class="body-type-row" id="bodyTypeRow"></div>
+  </div>
+
+  <div class="res-block">
+    <div class="sec-label">👕 Хувцасны хэмжээ</div>
+    <div class="size-tabs" id="szTabs">
+      <button class="sz-tab active" onclick="showSzTab('shirt',this)">👕 Цамц</button>
+      <button class="sz-tab" onclick="showSzTab('pants',this)">👖 Өмд</button>
+      <button class="sz-tab" onclick="showSzTab('jacket',this)">🧥 Жакет</button>
+      <button class="sz-tab" onclick="showSzTab('shoes',this)">👟 Гутал</button>
+    </div>
+    <div id="szTabContent"></div>
+  </div>
+
+  <div class="res-block">
+    <div class="sec-label">🌏 Азийн хэмжээний стандарт (цамц)</div>
+    <div class="asian-grid" id="asianGrid"></div>
+  </div>
+
+  <div class="res-block">
+    <div class="sec-label">💡 Зөвлөмж</div>
+    <div class="tips-list" id="tipsList"></div>
+  </div>
+
+  <div class="res-block reset-row">
+    <button class="reset-btn" onclick="resetAll()">🔄 Дахин эхлэх</button>
+  </div>
+</div>
+
+<div class="safe-bottom"></div>
+
+<script>
+let camStream=null, imgData=null, gender='male', mode='cam', sizesData={};
+
+function switchMode(m){
+  mode=m;
+  document.getElementById('tabCam').classList.toggle('active',m==='cam');
+  document.getElementById('tabUp').classList.toggle('active',m==='upload');
+  document.getElementById('camCtrl').style.display=m==='cam'?'block':'none';
+  document.getElementById('uploadZone').style.display=m==='upload'?'block':'none';
+  if(m!=='cam') stopCam();
+}
+
+function setGender(g){
+  gender=g;
+  document.getElementById('gM').classList.toggle('active',g==='male');
+  document.getElementById('gF').classList.toggle('active',g==='female');
+}
+
+async function startCam(){
+  try{
+    camStream=await navigator.mediaDevices.getUserMedia({
+      video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:960}}
+    });
+    const v=document.getElementById('video');
+    v.srcObject=camStream; v.style.display='block';
+    document.getElementById('vfPh').style.display='none';
+    document.getElementById('btnSnap').disabled=false;
+    document.getElementById('btnStart').disabled=true;
+    document.getElementById('btnStart').textContent='✅ Асаалттай';
+  }catch(e){ showErr('Камер нэвтрэх боломжгүй: '+e.message); }
+}
+
+function snapPhoto(){
+  const v=document.getElementById('video');
+  const c=document.getElementById('snapCanvas');
+  c.width=v.videoWidth; c.height=v.videoHeight;
+  c.getContext('2d').drawImage(v,0,0);
+  imgData=c.toDataURL('image/jpeg',0.92);
+  showPreview(imgData); stopCam();
+}
+
+function stopCam(){
+  if(camStream){camStream.getTracks().forEach(t=>t.stop());camStream=null;}
+  const v=document.getElementById('video');
+  v.style.display='none'; v.srcObject=null;
+  document.getElementById('btnSnap').disabled=true;
+  document.getElementById('btnStart').disabled=false;
+  document.getElementById('btnStart').textContent='📷 Камер асаах';
+}
+
+function showPreview(src){
+  const img=document.getElementById('imgPreview');
+  img.src=src; img.style.display='block';
+  document.getElementById('snapCanvas').style.display='none';
+  document.getElementById('vfPh').style.display='none';
+  document.getElementById('analyzeBtn').disabled=false;
+}
+
+function loadFile(e){
+  const f=e.target.files[0]; if(!f) return;
+  const r=new FileReader();
+  r.onload=ev=>{imgData=ev.target.result; showPreview(imgData);};
+  r.readAsDataURL(f);
+}
+
+const lMsgs=['🔍 Хүний биеийг илрүүлж байна...','📐 Биеийн харьцааг хэмжиж байна...','🧠 AI шинжилгээ хийж байна...','👗 Азийн хэмжээний стандарттай харьцуулж байна...'];
+function runLoading(){
+  const c=document.getElementById('loadSteps'); c.innerHTML='';
+  lMsgs.forEach((m,i)=>{
+    const el=document.createElement('div');
+    el.className='lstep'; el.textContent=m;
+    el.style.animationDelay=`${i*0.9}s`;
+    c.appendChild(el);
+    setTimeout(()=>el.classList.add('done'),i*900+700);
+  });
+}
+
+async function analyze(){
+  if(!imgData) return;
+  hideErr();
+  document.getElementById('resultsWrap').style.display='none';
+  document.getElementById('loadPanel').style.display='flex';
+  document.getElementById('scanBar').style.display='block';
+  document.getElementById('sp2').classList.add('active');
+  runLoading();
+
+  const h=document.getElementById('hIn').value;
+  const gStr=gender==='male'?'эрэгтэй':'эмэгтэй';
+  const hNote=h?`Өндөр: ${h}см.`:'';
+
+  const prompt=`Та хүний биеийн зургийг шинжилж хувцасны хэмжээ тодорхойлдог мэргэжилтэн AI юм.
+Энэхүү ${gStr} хүний зургийг харж, биеийн харьцааг тооцоол. ${hNote}
+Дараах JSON-ийг буцаана уу — зөвхөн цэвэр JSON, Markdown эсвэл тайлбар байхгүй:
+{
+  "confidence": 87,
+  "bodyMeasurements": {
+    "chest": "94-98",
+    "waist": "76-80",
+    "hips": "94-98",
+    "shoulder": "42-44",
+    "height": "172-176",
+    "weight": "68-74"
+  },
+  "bodyType": {
+    "name": "Атлетик",
+    "emoji": "💪",
+    "description": "Мөрний хэсэг өргөн, бүсэлхий нарийн, биеийн хэлбэр тэгш зэрэгцсэн."
+  },
+  "sizes": {
+    "shirt": { "asia": "L", "cn": "175/96A", "jp": "L", "kr": "105", "range": "цээж 94-98см" },
+    "pants": { "asia": "30x30", "cn": "175/76A", "jp": "M/30", "kr": "30", "range": "бүс 76-80см" },
+    "jacket": { "asia": "L", "cn": "175/96A", "jp": "L", "kr": "105", "range": "цээж 94-98см" },
+    "shoes": { "asia": "42", "cn": "42", "jp": "26.5cm", "kr": "265", "range": "26-26.5см хөл" }
+  },
+  "tips": [
+    "Мөрний хэсэг өргөн тул Regular-fit загвар тохиромжтой.",
+    "Stretch material агуулсан өмд илүү тав тухтай.",
+    "Хятадын хэмжээ ихэвчлэн нэг дугаар том байдаг — сонгохдоо анхаарна уу."
+  ]
+}
+Биеийн харьцааг сайтар шинжил. Тодорхойгүй бол confidence 60 орчимд тавь.`;
+
+  try{
+    const b64=imgData.split(',')[1];
+    const mt=imgData.startsWith('data:image/png')?'image/png':'image/jpeg';
+    const res=await fetch("https://api.anthropic.com/v1/messages",{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({
+        model:"claude-sonnet-4-20250514",
+        max_tokens:1000,
+        messages:[{role:"user",content:[
+          {type:"image",source:{type:"base64",media_type:mt,data:b64}},
+          {type:"text",text:prompt}
+        ]}]
+      })
+    });
+    const d=await res.json();
+    if(d.error) throw new Error(d.error.message||'API алдаа');
+    const txt=d.content.map(i=>i.text||'').join('');
+    const clean=txt.replace(/```json|```/g,'').trim();
+    const parsed=JSON.parse(clean);
+    document.getElementById('loadPanel').style.display='none';
+    document.getElementById('scanBar').style.display='none';
+    document.getElementById('sp3').classList.add('active');
+    renderResults(parsed);
+  }catch(e){
+    document.getElementById('loadPanel').style.display='none';
+    document.getElementById('scanBar').style.display='none';
+    showErr('Шинжилгээ амжилтгүй болсон. Зургаа шалгаад дахин оролдоно уу. ('+(e.message||'')+')');
+  }
+}
+
+function renderResults(r){
+  document.getElementById('confBadge').textContent=`${r.confidence}% нарийвчлал`;
+
+  // 1. Measurements
+  const mLabels={chest:'Цээж',waist:'Бүсэлхий',hips:'Ташаа',shoulder:'Мөр',height:'Өндөр',weight:'Жин'};
+  const mUnits={chest:'см',waist:'см',hips:'см',shoulder:'см',height:'см',weight:'кг'};
+  document.getElementById('measGrid').innerHTML=Object.entries(r.bodyMeasurements).map(([k,v])=>`
+    <div class="meas-card">
+      <div class="meas-l">${mLabels[k]||k}</div>
+      <div class="meas-v">${v}</div>
+      <div class="meas-u">${mUnits[k]||'см'}</div>
+    </div>`).join('');
+
+  // 2. Body type
+  const bt=r.bodyType;
+  document.getElementById('bodyTypeRow').innerHTML=`
+    <div class="bt-icon">${bt.emoji}</div>
+    <div><div class="bt-name">${bt.name}</div><div class="bt-desc">${bt.description}</div></div>`;
+
+  // 3. Sizes
+  sizesData=r.sizes;
+  const firstTab=document.querySelector('.sz-tab');
+  document.querySelectorAll('.sz-tab').forEach(b=>b.classList.remove('active'));
+  if(firstTab) firstTab.classList.add('active');
+  showSzTab('shirt',null);
+
+  // 4. Asian grid
+  const s=r.sizes.shirt||{};
+  const asianItems=[
+    {flag:'🇨🇳',country:'Хятад (CN)',val:s.cn||'—'},
+    {flag:'🇯🇵',country:'Япон (JP)',val:s.jp||'—'},
+    {flag:'🇰🇷',country:'Солонгос (KR)',val:s.kr||'—'},
+    {flag:'🌏',country:'Ерөнхий Ази',val:s.asia||'—'},
+  ];
+  document.getElementById('asianGrid').innerHTML=asianItems.map(a=>`
+    <div class="asian-card">
+      <div class="asian-flag">${a.flag}</div>
+      <div><div class="asian-country">${a.country}</div><div class="asian-sz">${a.val}</div></div>
+    </div>`).join('');
+
+  // 5. Tips
+  document.getElementById('tipsList').innerHTML=(r.tips||[]).map(t=>
+    `<div class="tip-row"><span class="tip-ic">💡</span>${t}</div>`).join('');
+
+  document.getElementById('resultsWrap').style.display='block';
+  setTimeout(()=>document.getElementById('resultsWrap').scrollIntoView({behavior:'smooth',block:'start'}),100);
+}
+
+function showSzTab(key, btn){
+  if(btn){
+    document.querySelectorAll('.sz-tab').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+  }
+  const s=sizesData[key]; if(!s) return;
+  const labels={shirt:'👕 Цамц',pants:'👖 Өмд',jacket:'🧥 Жакет',shoes:'👟 Гутал'};
+  document.getElementById('szTabContent').innerHTML=`
+    <div class="size-main-card">
+      <div class="smc-left">
+        <div class="smc-type">${labels[key]||key}</div>
+        <div class="smc-size">${s.asia||'—'}</div>
+        <div class="smc-range">${s.range||''}</div>
+      </div>
+      <div class="smc-right">
+        <div class="smc-int-label">CN код</div>
+        <div class="smc-int-val">${s.cn||s.asia||'—'}</div>
+      </div>
+    </div>
+    <div class="sz-2grid">
+      <div class="sz-card"><div class="sz-cat">🇨🇳 Хятад</div><div class="sz-val">${s.cn||'—'}</div><div class="sz-range">CN стандарт</div></div>
+      <div class="sz-card"><div class="sz-cat">🇯🇵 Япон</div><div class="sz-val">${s.jp||'—'}</div><div class="sz-range">JP стандарт</div></div>
+      <div class="sz-card"><div class="sz-cat">🇰🇷 Солонгос</div><div class="sz-val">${s.kr||'—'}</div><div class="sz-range">KR стандарт</div></div>
+      <div class="sz-card"><div class="sz-cat">🌏 Ерөнхий Ази</div><div class="sz-val">${s.asia||'—'}</div><div class="sz-range">Азийн ерөнхий</div></div>
+    </div>`;
+}
+
+function showErr(msg){
+  const el=document.getElementById('errMsg');
+  el.textContent='⚠️ '+msg; el.style.display='block';
+  el.scrollIntoView({behavior:'smooth'});
+}
+function hideErr(){ document.getElementById('errMsg').style.display='none'; }
+
+function resetAll(){
+  imgData=null; stopCam();
+  document.getElementById('imgPreview').style.display='none';
+  document.getElementById('imgPreview').src='';
+  document.getElementById('snapCanvas').style.display='none';
+  document.getElementById('vfPh').style.display='flex';
+  document.getElementById('analyzeBtn').disabled=true;
+  document.getElementById('resultsWrap').style.display='none';
+  document.getElementById('fileInput').value='';
+  document.getElementById('hIn').value='';
+  hideErr();
+  ['sp1','sp2','sp3'].forEach((s,i)=>document.getElementById(s).classList.toggle('active',i===0));
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+</script>
+</body>
+</html>
